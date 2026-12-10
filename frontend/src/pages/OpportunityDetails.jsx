@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { api, getCompanyColor, isOpportunitySaved, toggleSaveOpportunity } from '../api.js';
+import { api, getCompanyColor, isOpportunitySaved, safeUrl, toggleSaveOpportunity } from '../api.js';
 import Spinner from '../components/Spinner.jsx';
 import ErrorBox from '../components/ErrorBox.jsx';
 
@@ -140,9 +140,9 @@ export default function OpportunityDetails() {
           <Link to={`/opportunity/${_id}/apply`} className="btn btn-primary" style={{ padding: '12px 24px' }}>
             ✅ Apply on OpportunityHub
           </Link>
-          {applicationLink && (
+          {safeUrl(applicationLink) && (
             <a
-              href={applicationLink}
+              href={safeUrl(applicationLink)}
               target="_blank"
               rel="noreferrer"
               className="btn btn-outline"

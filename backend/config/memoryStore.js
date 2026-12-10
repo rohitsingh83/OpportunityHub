@@ -3,7 +3,17 @@ const path = require('path');
 const mongoose = require('mongoose');
 
 const DATA_DIR = path.join(__dirname, '..', 'data');
-const DATA_FILE = path.join(DATA_DIR, 'db.json');
+// DB_FILE lets tests (or Docker volumes) point the embedded store at another file.
+const DATA_FILE = process.env.DB_FILE || path.join(DATA_DIR, 'db.json');
+const DATA_DIR_RESOLVED = path.dirname(DATA_FILE);
+
+// Dates come back from db.json as ISO strings; turn them into Dates so sorting works.
+function reviveDates(doc) {
+  for (const k of ['createdAt', 'updatedAt']) {
+    if (doc[k] && !(doc[k] instanceof Date)) doc[k] = new Date(doc[k]);
+  }
+  return doc;
+}
 
 /**
  * Pure-JS embedded database store.
@@ -28,9 +38,9 @@ class MemoryStore {
   }
 
   ensureDataDir() {
-    if (!fs.existsSync(DATA_DIR)) {
+    if (!fs.existsSync(DATA_DIR_RESOLVED)) {
       try {
-        fs.mkdirSync(DATA_DIR, { recursive: true });
+        fs.mkdirSync(DATA_DIR_RESOLVED, { recursive: true });
       } catch (_) {}
     }
   }
@@ -53,12 +63,12 @@ class MemoryStore {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed.opportunities)) {
           for (const opp of parsed.opportunities) {
-            this.opportunities.set(String(opp._id), opp);
+            this.opportunities.set(String(opp._id), reviveDates(opp));
           }
         }
         if (Array.isArray(parsed.applications)) {
           for (const app of parsed.applications) {
-            this.applications.set(String(app._id), app);
+            this.applications.set(String(app._id), reviveDates(app));
           }
         }
       }
@@ -132,8 +142,9 @@ class QueryResult {
     const dir = direction === -1 || direction === 'desc' ? -1 : 1;
 
     this._items.sort((a, b) => {
-      const valA = a[field] instanceof Date ? a[field].getTime() : (a[field] ?? '');
-      const valB = b[field] instanceof Date ? b[field].getTime() : (b[field] ?? '');
+      const norm = (v) => (v instanceof Date ? v.getTime() : (v ?? ''));
+      const valA = norm(a[field]);
+      const valB = norm(b[field]);
       if (valA < valB) return -1 * dir;
       if (valA > valB) return 1 * dir;
       return 0;
@@ -238,17 +249,19 @@ const MemoryOpportunity = {
     const existing = store.opportunities.get(safeId);
     if (!existing) return new QueryResult(null, store, true);
 
+    // Run the data through the schema like Mongoose would: casts and trims
+    // values and drops fields the schema doesn't know about.
+    const OpportunityModel = mongoose.model('Opportunity');
+    const doc = new OpportunityModel({ ...existing, ...data, _id: existing._id });
     if (options.runValidators) {
-      const OpportunityModel = mongoose.model('Opportunity');
-      const doc = new OpportunityModel({ ...existing, ...data });
       const err = doc.validateSync();
       if (err) throw err;
     }
 
     const updated = {
-      ...existing,
-      ...data,
+      ...doc.toObject(),
       _id: existing._id,
+      createdAt: existing.createdAt,
       updatedAt: new Date(),
     };
 
@@ -366,17 +379,19 @@ const MemoryApplication = {
     const existing = store.applications.get(safeId);
     if (!existing) return new QueryResult(null, store, true);
 
+    // Run the data through the schema like Mongoose would: casts and trims
+    // values and drops fields the schema doesn't know about.
+    const ApplicationModel = mongoose.model('Application');
+    const doc = new ApplicationModel({ ...existing, ...data, _id: existing._id });
     if (options.runValidators) {
-      const ApplicationModel = mongoose.model('Application');
-      const doc = new ApplicationModel({ ...existing, ...data });
       const err = doc.validateSync();
       if (err) throw err;
     }
 
     const updated = {
-      ...existing,
-      ...data,
+      ...doc.toObject(),
       _id: existing._id,
+      createdAt: existing.createdAt,
       updatedAt: new Date(),
     };
 

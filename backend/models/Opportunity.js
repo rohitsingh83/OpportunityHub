@@ -48,6 +48,7 @@ const opportunitySchema = new mongoose.Schema(
       type: String,
       required: [true, 'Application link is required'],
       trim: true,
+      match: [/^https?:\/\/\S+$/i, 'Application link must start with http:// or https://'],
     },
     type: {
       type: String,

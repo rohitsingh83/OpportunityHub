@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { api } from '../api.js';
+import { api, safeUrl } from '../api.js';
 import Spinner from '../components/Spinner.jsx';
 import ErrorBox from '../components/ErrorBox.jsx';
 
@@ -21,22 +21,34 @@ export default function Applications() {
       .catch(() => {});
   }, []);
 
+  // Wait for typing to pause before searching, so each keystroke doesn't fire a request
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(search), 300);
+    return () => clearTimeout(t);
+  }, [search]);
+
   const load = () => {
+    let cancelled = false;
     setLoading(true);
     setError('');
 
     const params = new URLSearchParams();
-    if (search.trim()) params.set('search', search.trim());
+    if (debouncedSearch.trim()) params.set('search', debouncedSearch.trim());
     if (statusFilter !== 'All') params.set('status', statusFilter);
     if (oppFilter !== 'All') params.set('opportunityId', oppFilter);
 
+    // Ignore responses from older searches that arrive after newer ones
     api(`/applications?${params.toString()}`)
-      .then((res) => setApplications(res.data || []))
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false));
+      .then((res) => !cancelled && setApplications(res.data || []))
+      .catch((err) => !cancelled && setError(err.message))
+      .finally(() => !cancelled && setLoading(false));
+    return () => {
+      cancelled = true;
+    };
   };
 
-  useEffect(load, [search, statusFilter, oppFilter]);
+  useEffect(load, [debouncedSearch, statusFilter, oppFilter]);
 
   const handleStatusChange = async (appId, applicantName, newStatus) => {
     setMessage('');
@@ -89,20 +101,27 @@ export default function Applications() {
       'Applied Date',
     ];
 
+    // Quote every cell, and neutralise values starting with = + - @ so a
+    // spreadsheet won't run an applicant-supplied formula when the file is opened.
+    const cell = (v) => {
+      let str = String(v ?? '');
+      if (/^[=+\-@\t\r]/.test(str)) str = `'${str}`;
+      return `"${str.replace(/"/g, '""')}"`;
+    };
     const rows = applications.map((a) => [
-      `"${(a.name || '').replace(/"/g, '""')}"`,
-      `"${(a.email || '').replace(/"/g, '""')}"`,
-      `"${(a.phone || '').replace(/"/g, '""')}"`,
-      `"${(a.opportunity?.title || '').replace(/"/g, '""')}"`,
-      `"${(a.opportunity?.company || '').replace(/"/g, '""')}"`,
-      `"${(a.opportunity?.type || '').replace(/"/g, '""')}"`,
-      `"${(a.status || '').replace(/"/g, '""')}"`,
-      `"${(a.resumeLink || '').replace(/"/g, '""')}"`,
-      `"${new Date(a.createdAt).toLocaleString()}"`,
-    ]);
+      a.name,
+      a.email,
+      a.phone,
+      a.opportunity?.title,
+      a.opportunity?.company,
+      a.opportunity?.type,
+      a.status,
+      a.resumeLink,
+      new Date(a.createdAt).toLocaleString(),
+    ].map(cell));
 
     const csvContent = [headers.join(','), ...rows.map((r) => r.join(','))].join('\n');
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const blob = new Blob(['\ufeff' + csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.setAttribute('href', url);
@@ -110,6 +129,7 @@ export default function Applications() {
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
+    URL.revokeObjectURL(url);
   };
 
   const getStatusClass = (status) => {
@@ -283,7 +303,7 @@ export default function Applications() {
                   <td>
                     {a.resumeLink ? (
                       <a
-                        href={a.resumeLink}
+                        href={safeUrl(a.resumeLink) || undefined}
                         target="_blank"
                         rel="noreferrer"
                         className="btn btn-small btn-outline"
@@ -417,7 +437,7 @@ export default function Applications() {
                 <span className="details-label">Resume Link</span>
                 {selectedApplicant.resumeLink ? (
                   <a
-                    href={selectedApplicant.resumeLink}
+                    href={safeUrl(selectedApplicant.resumeLink) || undefined}
                     target="_blank"
                     rel="noreferrer"
                     style={{ color: '#60a5fa', fontWeight: 700, fontSize: '14px', textDecoration: 'underline' }}

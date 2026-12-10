@@ -1,6 +1,10 @@
 const Application = require('../models/Application');
 const Opportunity = require('../models/Opportunity');
 
+// Treat user search text literally: unescaped input like "(" or "C++" would
+// crash the query, and a crafted pattern could stall a real MongoDB (ReDoS).
+const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 /**
  * POST /api/applications
  * Body: { opportunityId, name, email, phone?, resumeLink?, coverLetter? }
@@ -45,7 +49,7 @@ async function getApplications(req, res, next) {
     if (req.query.opportunityId) filter.opportunity = req.query.opportunityId;
     if (req.query.status && req.query.status !== 'All') filter.status = req.query.status;
     if (req.query.search && req.query.search.trim()) {
-      const regex = { $regex: req.query.search.trim(), $options: 'i' };
+      const regex = { $regex: escapeRegex(req.query.search.trim()), $options: 'i' };
       filter.$or = [{ name: regex }, { email: regex }, { phone: regex }];
     }
 

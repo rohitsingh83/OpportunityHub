@@ -22,5 +22,9 @@ EXPOSE 5000
 
 ENV NODE_ENV=production
 ENV PORT=5000
+# No MongoDB in the container: skip the 2s connection attempt and use the embedded store.
+# Set MONGO_URI and USE_IN_MEMORY_DB=false at runtime to use Atlas instead.
+ENV USE_IN_MEMORY_DB=true
 
 CMD ["node", "backend/server.js"]
+

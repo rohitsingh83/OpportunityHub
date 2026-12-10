@@ -1094,10 +1094,14 @@ textarea.input {
   background-color: var(--bg-elevated);
 }
 
+/* Keep table cells as real cells (display:flex on a <td> breaks row alignment) */
 .actions {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.actions > * + * {
+  margin-left: 8px;
 }
 
 .empty-cell {

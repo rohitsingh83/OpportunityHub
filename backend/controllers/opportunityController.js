@@ -1,6 +1,10 @@
 const Opportunity = require('../models/Opportunity');
 const Application = require('../models/Application');
 
+// Treat user search text literally: unescaped input like "(" or "C++" would
+// crash the query, and a crafted pattern could stall a real MongoDB (ReDoS).
+const escapeRegex = (str) => str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
 /**
  * GET /api/opportunities
  * Query params (all optional):
@@ -16,9 +20,9 @@ async function getOpportunities(req, res, next) {
 
     if (domain && domain !== 'All') filter.domain = domain;
     if (type && type !== 'All') filter.type = type;
-    if (location) filter.location = { $regex: location.trim(), $options: 'i' };
+    if (location) filter.location = { $regex: escapeRegex(location.trim()), $options: 'i' };
     if (search && search.trim()) {
-      const regex = { $regex: search.trim(), $options: 'i' };
+      const regex = { $regex: escapeRegex(search.trim()), $options: 'i' };
       filter.$or = [
         { title: regex },
         { company: regex },

@@ -1,8 +1,34 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const app = require('../server');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
 
-const BASE_URL = 'http://localhost:5000/api';
+// Run against the embedded store with a throwaway copy of the data, so tests
+// never touch data/db.json or need MongoDB, and start the server ourselves.
+const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'portal-test-'));
+process.env.USE_IN_MEMORY_DB = 'true';
+process.env.DB_FILE = path.join(tmpDir, 'db.json');
+delete process.env.ADMIN_KEY;
+
+const app = require('../server');
+const connectDB = require('../config/db');
+
+let server;
+let BASE_URL;
+
+test.before(async () => {
+  await connectDB(); // auto-seeds the empty temp store
+  await new Promise((resolve) => {
+    server = app.listen(0, resolve);
+  });
+  BASE_URL = `http://127.0.0.1:${server.address().port}/api`;
+});
+
+test.after(() => {
+  server?.close();
+  fs.rmSync(tmpDir, { recursive: true, force: true });
+});
 
 test('1. GET /api/health should return ok', async () => {
   const res = await fetch(`${BASE_URL}/health`);
@@ -157,5 +183,62 @@ test('7. Validation error handling: missing fields and bad email', async () => {
     }),
   });
   assert.equal(badEmailRes.status, 400);
+});
+
+test('8. Search text with regex characters is treated literally', async () => {
+  for (const q of ['(', '[', 'C++', '.*']) {
+    const res = await fetch(`${BASE_URL}/opportunities?search=${encodeURIComponent(q)}`);
+    assert.equal(res.status, 200, `search=${q}`);
+  }
+  const loc = await fetch(`${BASE_URL}/opportunities?location=${encodeURIComponent('[')}`);
+  assert.equal(loc.status, 200);
+});
+
+test('9. Updates are cast by the schema and unknown fields dropped', async () => {
+  const list = await (await fetch(`${BASE_URL}/opportunities`)).json();
+  const id = list.data[0]._id;
+  const res = await fetch(`${BASE_URL}/opportunities/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title: '  Trimmed Title  ', notInSchema: true }),
+  });
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.data.title, 'Trimmed Title');
+  assert.equal(body.data.notInSchema, undefined);
+});
+
+test('11. Links must be http(s) so they cannot run scripts', async () => {
+  const list = await (await fetch(`${BASE_URL}/opportunities`)).json();
+  const res = await fetch(`${BASE_URL}/applications`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      opportunityId: list.data[0]._id,
+      name: 'Mallory',
+      email: 'mallory@example.com',
+      resumeLink: 'javascript:alert(document.cookie)',
+    }),
+  });
+  assert.equal(res.status, 400);
+});
+
+test('10. Newest opportunity is listed first', async () => {
+  const res = await fetch(`${BASE_URL}/opportunities`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      title: 'Newest Posting',
+      company: 'Fresh Co',
+      domain: 'Design',
+      location: 'Remote',
+      experience: '0-1 years',
+      description: 'Just posted.',
+      applicationLink: 'https://fresh.example.com/apply',
+    }),
+  });
+  assert.equal(res.status, 201);
+  const list = await (await fetch(`${BASE_URL}/opportunities`)).json();
+  assert.equal(list.data[0].title, 'Newest Posting');
 });
 

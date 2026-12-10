@@ -8,6 +8,9 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
+      - key: USE_IN_MEMORY_DB
+        value: "true"
+      # Set the real key in the Render dashboard; never commit it.
       - key: ADMIN_KEY
-        value: admin123
+        sync: false
 

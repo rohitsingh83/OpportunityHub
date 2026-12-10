@@ -10,6 +10,7 @@ export default function Admin() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const [actionError, setActionError] = useState('');
 
   const load = () => {
     setLoading(true);
@@ -27,12 +28,13 @@ export default function Admin() {
       return;
     }
     setMessage('');
+    setActionError('');
     try {
       await api(`/opportunities/${id}`, { method: 'DELETE' });
       setMessage(`Successfully deleted opportunity "${title}".`);
       load();
     } catch (err) {
-      setError(err.message);
+      setActionError(err.message);
     }
   };
 
@@ -65,6 +67,7 @@ export default function Admin() {
       </header>
 
       {message && <div className="success-box">✅ {message}</div>}
+      {actionError && <ErrorBox message={actionError} />}
       {error && <ErrorBox message={error} onRetry={load} />}
 
       <div style={{ marginBottom: '18px', maxWidth: '360px' }}>

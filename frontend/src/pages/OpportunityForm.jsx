@@ -24,6 +24,19 @@ export default function OpportunityForm() {
   const [loading, setLoading] = useState(isEdit);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const [domainOptions, setDomainOptions] = useState(FALLBACK_DOMAINS);
+
+  // Use the domains that actually exist, so editing a listing never
+  // silently switches it to the first option in the dropdown.
+  useEffect(() => {
+    api('/opportunities/domains')
+      .then((res) => {
+        if (res.data?.length) {
+          setDomainOptions([...new Set([...FALLBACK_DOMAINS, ...res.data])]);
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (!isEdit) return;
@@ -107,7 +120,7 @@ export default function OpportunityForm() {
             <div className="form-group">
               <label className="form-label">Domain *</label>
               <select className="input" name="domain" value={form.domain} onChange={update} required>
-                {FALLBACK_DOMAINS.map((d) => (
+                {[...new Set([...domainOptions, form.domain].filter(Boolean))].map((d) => (
                   <option key={d} value={d}>
                     {d}
                   </option>

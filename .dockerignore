@@ -6,3 +6,4 @@ dist
 .github
 *.log
 backend/data/db.json
+

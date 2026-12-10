@@ -1,5 +1,20 @@
 // Tiny API helper with automatic admin key injection and fallback domains.
-// All requests go to relative /api URLs; Vite dev server proxies them to Express.
+// Requests go to relative /api URLs by default (Vite proxies them in dev, and
+// Express serves both in production). When the frontend is hosted on its own
+// (e.g. Vercel), set VITE_API_URL to the backend origin at build time,
+// e.g. VITE_API_URL=https://opportunityhub.onrender.com
+const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
+
+// Only let http(s) links become clickable hrefs; anything else (javascript:,
+// data:, ...) is dropped so a submitted "resume link" can't run code.
+export function safeUrl(url) {
+  try {
+    const parsed = new URL(String(url || ''));
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:' ? parsed.href : '';
+  } catch {
+    return '';
+  }
+}
 
 export function getAdminKey() {
   try {
@@ -62,7 +77,7 @@ export async function api(path, options = {}) {
     headers['x-admin-key'] = adminKey;
   }
 
-  const res = await fetch(`/api${path}`, {
+  const res = await fetch(`${API_BASE}/api${path}`, {
     ...options,
     headers,
   });

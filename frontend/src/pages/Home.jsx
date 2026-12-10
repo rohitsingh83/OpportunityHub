@@ -18,6 +18,7 @@ export default function Home() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [savedKey, setSavedKey] = useState(0); // trigger re-render on bookmark
+  const [reloadKey, setReloadKey] = useState(0); // bump to retry a failed load
 
   const debouncedSearch = useDebounced(search, 300);
 
@@ -63,7 +64,7 @@ export default function Home() {
     return () => {
       cancelled = true;
     };
-  }, [debouncedSearch, domain, type, location]);
+  }, [debouncedSearch, domain, type, location, reloadKey]);
 
   const reset = () => {
     setSearch('');
@@ -176,7 +177,7 @@ export default function Home() {
       />
 
       {loading && <Spinner label="Loading verified opportunities…" />}
-      {error && <ErrorBox message={error} onRetry={() => setLocation(location + ' ')} />}
+      {error && <ErrorBox message={error} onRetry={() => setReloadKey((k) => k + 1)} />}
 
       {!loading && !error && (
         <>

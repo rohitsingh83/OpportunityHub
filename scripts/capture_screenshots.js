@@ -11,7 +11,9 @@ if (!fs.existsSync(SCREENSHOTS_DIR)) {
 
 async function getIds() {
   const opps = await fetch('http://localhost:5000/api/opportunities').then((r) => r.json());
-  const apps = await fetch('http://localhost:5000/api/applications').then((r) => r.json());
+  // The applications list is an admin route: pass the key if one is configured
+  const headers = process.env.ADMIN_KEY ? { 'x-admin-key': process.env.ADMIN_KEY } : {};
+  const apps = await fetch('http://localhost:5000/api/applications', { headers }).then((r) => r.json());
   const oppId = opps.data[0]._id;
   const appId = apps.data[0]._id;
   return { oppId, appId };
@@ -63,6 +65,8 @@ async function capture() {
         '--disable-gpu',
         '--hide-scrollbars',
         '--window-size=1280,1080',
+        // Give React time to fetch data and render before the shot is taken
+        '--virtual-time-budget=5000',
         `--screenshot=${outPath}`,
         page.url,
       ],

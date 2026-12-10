@@ -1,0 +1,8 @@
+# docker-compose builds ./backend as its own context, so the root
+# .dockerignore does not apply here. Without this file, `COPY . .`
+# would copy the host's node_modules (built for Windows) over the
+# ones installed in the image, plus local data.
+node_modules
+data/db.json
+*.log
+.env

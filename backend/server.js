@@ -1,5 +1,6 @@
 require('dotenv').config();
 
+const fs = require('fs');
 const path = require('path');
 const express = require('express');
 const cors = require('cors');
@@ -31,8 +32,9 @@ app.use(express.static(clientBuild));
 // Client-side routing fallback – any non-API GET serves index.html
 app.get('*', (req, res, next) => {
   // Only serve index.html for non-API routes
-  if (req.path.startsWith('/api')) return next();
-  res.sendFile(path.join(clientBuild, 'index.html'));
+  const indexHtml = path.join(clientBuild, 'index.html');
+  if (req.path.startsWith('/api') || !fs.existsSync(indexHtml)) return next();
+  res.sendFile(indexHtml);
 });
 
 // 404 + error handling (catches unmatched /api/* routes)

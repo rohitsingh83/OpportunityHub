@@ -98,7 +98,22 @@ An automated test suite is integrated using Node's native test runner (`npm --pr
 | `5. GET /api/opportunities/domains` | ✅ PASS | ~6ms |
 | `6. Full CRUD on Opportunity & Application Lifecycle` | ✅ PASS | ~101ms |
 | `7. Schema Validation Errors (Missing fields, bad email)` | ✅ PASS | ~21ms |
-| **All Tests** | **7 / 7 PASSED** | **100% Green** |
+| `8. Regex characters in search are treated literally` | ✅ PASS | ~10ms |
+| `9. Updates are cast by the schema, unknown fields dropped` | ✅ PASS | ~5ms |
+| `10. Newest opportunity is listed first` | ✅ PASS | ~5ms |
+| `11. Links must be http(s) (blocks javascript: URLs)` | ✅ PASS | ~5ms |
+| **All Tests** | **11 / 11 PASSED** | **100% Green** |
+
+The suite is self-contained: it starts the server on a free port against a temporary copy of the data, so no running server or MongoDB is needed.
+
+In addition, every page was exercised end to end in a headless browser (browse, search, details, apply, confirmation, admin list, edit form, status change, CSV export, 404) with no console errors.
+
+### Hardening applied after review
+- **Search input** is escaped before being used as a regex, so input like `(` or `C++` no longer crashes the API (and can't stall MongoDB).
+- **Links** (`resumeLink`, `applicationLink`) must be `http(s)`; the frontend also refuses to render any other scheme as a link, closing a script-injection path into the admin dashboard.
+- **CSV export** neutralises cells starting with `= + - @` so opened spreadsheets can't run applicant-supplied formulas.
+- **Admin key** is compared in constant time and is no longer committed in `render.yaml`.
+- **Embedded store** now validates updates through the schema and sorts correctly after a restart.
 
 ---
 

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { api } from '../api.js';
+import { api, safeUrl } from '../api.js';
 import Spinner from '../components/Spinner.jsx';
 import ErrorBox from '../components/ErrorBox.jsx';
 
@@ -31,6 +31,15 @@ export default function Confirmation() {
   if (!application) return <ErrorBox message="Application not found" />;
 
   const opp = application.opportunity || {};
+  const status = application.status || 'Submitted';
+  const decided = status === 'Shortlisted' || status === 'Rejected';
+  const step = (done, current) => `timeline-step${done ? ' completed' : current ? ' active' : ''}`;
+  const statusClass = {
+    'Under Review': 'under-review',
+    Shortlisted: 'shortlisted',
+    Rejected: 'rejected',
+  }[status] || 'submitted';
+  const careersUrl = safeUrl(opp.applicationLink);
 
   return (
     <div className="confirmation">
@@ -48,13 +57,13 @@ export default function Confirmation() {
             <div className="timeline-circle">✓</div>
             <div className="timeline-title">Submitted</div>
           </div>
-          <div className="timeline-step active">
-            <div className="timeline-circle">2</div>
+          <div className={step(decided, !decided)}>
+            <div className="timeline-circle">{decided ? '✓' : '2'}</div>
             <div className="timeline-title">Under Review</div>
           </div>
-          <div className="timeline-step">
-            <div className="timeline-circle">3</div>
-            <div className="timeline-title">Decision</div>
+          <div className={step(decided, false)}>
+            <div className="timeline-circle">{decided ? '✓' : '3'}</div>
+            <div className="timeline-title">{decided ? status : 'Decision'}</div>
           </div>
         </div>
 
@@ -77,8 +86,8 @@ export default function Confirmation() {
           <div className="details-item">
             <span className="details-label">Current Status</span>
             <div>
-              <span className="badge badge-status submitted">
-                ● {application.status || 'Submitted'}
+              <span className={`badge badge-status ${statusClass}`}>
+                ● {status}
               </span>
             </div>
           </div>
@@ -100,9 +109,9 @@ export default function Confirmation() {
           <Link to="/" className="btn btn-primary">
             Browse More Opportunities
           </Link>
-          {opp.applicationLink && (
+          {careersUrl && (
             <a
-              href={opp.applicationLink}
+              href={careersUrl}
               target="_blank"
               rel="noreferrer"
               className="btn btn-outline"

@@ -1,5 +1,7 @@
 # 🎯 OpportunityHub — Internship & Job Listing Portal
 
+[![CI](https://github.com/rohitsingh83/OpportunityHub/actions/workflows/ci.yml/badge.svg)](https://github.com/rohitsingh83/OpportunityHub/actions/workflows/ci.yml)
+
 A complete, production-grade **full-stack** platform built with **React.js (Vite)**, **Node.js + Express.js (REST API)**, and **MongoDB (via Mongoose)**, styled with an ultra-modern **CabGo Dark Mode Design System**.
 
 Users can **explore, search, filter (by domain, type, location)**, bookmark roles, view comprehensive details with upfront compensation, and **submit applications** with an interactive **confirmation screen**. Administrators can **add, edit, and delete opportunities**, view all candidate applications, screen candidates with a detailed profile modal, export applications to **CSV**, and **dynamically update application review statuses** with instant feedback.
@@ -12,8 +14,8 @@ Users can **explore, search, filter (by domain, type, location)**, bookmark role
 
 ---
 
-## 🎨 CabGo-Inspired Dark Mode Design System
-The frontend has been styled to match the dark aesthetic of the **CabGo** project:
+## 🎨 Dark Mode Design System
+
 - **Deep Obsidian Surfaces**: `#0A0A0A` background with `#121212` / `#18181b` card surfaces and subtle `#262626` borders.
 - **Backdrop Grid**: Precision `44px × 44px` dark grid lines with radial vignette mask.
 - **Frosted Glass Navbar**: `rgba(10, 10, 10, 0.85)` with `16px` backdrop blur, sticky navigation, and electric gradient brand icon.
@@ -47,7 +49,7 @@ The frontend has been styled to match the dark aesthetic of the **CabGo** projec
 - **Live MongoDB / Atlas**: Connects seamlessly when `MONGO_URI` is provided.
 - **Embedded Pure-JS Database**: Runs out-of-the-box without requiring MongoDB installation, preventing binary execution policy blocks (Windows Application Control / AppLocker).
 - **Auto-Seeding**: Automatically seeds 12 realistic opportunities across 8 domains and sample applications on first boot.
-- **Persistent Data**: Stores and loads data automatically from `backend/data/db.json`.
+- **Persistent Data**: Stores and loads data automatically from `backend/data/db.json` (override with `DB_FILE`). The file is git-ignored and re-seeded on first boot; on hosts with ephemeral disks (e.g. Render free plan) data resets on each redeploy, so use `MONGO_URI` for anything that must last.
 
 ---
 
@@ -95,7 +97,27 @@ Open **http://localhost:5173** in your browser. The Vite dev server proxies `/ap
 cd backend
 npm test
 ```
-Runs the automated test suite testing health, stats, CRUD, search/filter, status updates, cascade deletes, and validation errors.
+Runs the automated test suite testing health, stats, CRUD, search/filter, status updates, cascade deletes, validation errors, regex-safe search, schema-cast updates and newest-first sorting. The suite starts its own server on a free port against a temporary copy of the data, so nothing else needs to be running and `data/db.json` is never touched.
+
+### 5. Deployment Options
+
+| Option | How | Notes |
+|---|---|---|
+| **Render (single service)** | Push the repo; `render.yaml` builds the frontend and serves it from Express | Set `ADMIN_KEY` in the Render dashboard (never in the repo). Free-plan disk is temporary, so set `MONGO_URI` for lasting data. |
+| **Docker (one container)** | `docker build -t opportunityhub . && docker run -p 5000:5000 opportunityhub` | API and built UI on http://localhost:5000 |
+| **Docker Compose (two containers)** | `docker compose up --build` | UI on http://localhost:5173; nginx proxies `/api` to the backend container |
+| **Vercel (frontend only)** | Deploy `frontend/`, set `VITE_API_URL` to your backend URL (e.g. the Render URL) | The backend has CORS enabled for this |
+
+### Environment Variables
+
+| Variable | Where | Purpose |
+|---|---|---|
+| `MONGO_URI` | backend | MongoDB / Atlas connection string (optional) |
+| `USE_IN_MEMORY_DB` | backend | `true` skips MongoDB and uses the embedded store |
+| `ADMIN_KEY` | backend | Protects admin routes; unset = open dev mode |
+| `DB_FILE` | backend | Path of the embedded store's JSON file (default `backend/data/db.json`) |
+| `PORT` | backend | API port (default 5000) |
+| `VITE_API_URL` | frontend (build time) | Backend origin when the UI is hosted separately |
 
 ---
 
@@ -161,6 +183,8 @@ Job portal project/
 └── frontend/                      ← React.js (Vite)
     ├── package.json
     ├── vite.config.js             ← Dev server & /api proxy configuration
+    ├── nginx.conf                 ← Docker: serves the build, proxies /api, SPA fallback
+    ├── vercel.json                ← Vercel SPA rewrites
     ├── index.html
     └── src/
         ├── main.jsx / App.jsx     ← Main router & layout
@@ -187,7 +211,9 @@ Job portal project/
 
 ## 🧪 Verification & Testing Status
 
-- ✅ **Backend Unit & Integration Tests**: 7 test suites passing cleanly via `npm test`.
+- ✅ **Backend Unit & Integration Tests**: 11 tests passing via `npm test` (self-contained, no running server needed).
+- ✅ **End-to-End Browser Check**: every page (browse, search, apply, confirmation, admin, status change, CSV export, 404) verified in a headless browser with no console errors.
+- ✅ **Security Hardening**: escaped search input, http(s)-only links, formula-safe CSV export, constant-time admin key check.
 - ✅ **Frontend Production Build**: `npm run build` compiles without warnings or errors.
 - ✅ **Vite Dev Proxy**: End-to-end integration verified (`/api/*` seamlessly proxied to `:5000`).
 - ✅ **Zero-Config Database**: Instant startup verified without requiring external MongoDB binaries.

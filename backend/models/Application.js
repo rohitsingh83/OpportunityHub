@@ -35,6 +35,8 @@ const applicationSchema = new mongoose.Schema(
       type: String,
       trim: true,
       default: '',
+      // Only web links: a "javascript:" URL would run code when an admin clicks it.
+      match: [/^(https?:\/\/\S+)?$/i, 'Resume link must start with http:// or https://'],
     },
     coverLetter: {
       type: String,
